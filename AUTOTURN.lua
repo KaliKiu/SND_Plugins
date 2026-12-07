@@ -1,11 +1,25 @@
 --AUTHOR: KaliKiu
 
---vnavmesh : Movement (https://puni.sh/api/repository/veyn)
---SND (SomethingNeedDoing): (https://love.puni.sh/ment.json)
---PandorasBox (https://love.puni.sh/ment.json)
---AutoRetainer (https://love.puni.sh/ment.json)
---Lifestream (https://github.com/NightmareXIV/MyDalamudPlugins/raw/main/pluginmaster.json)
+--[[
+Requirements: 
+    vnavmesh : Movement (https://puni.sh/api/repository/veyn)
+    SND (SomethingNeedDoing): (https://love.puni.sh/ment.json)
+    PandorasBox (https://love.puni.sh/ment.json)
+    AutoRetainer (https://love.puni.sh/ment.json)
+    Lifestream (https://github.com/NightmareXIV/MyDalamudPlugins/raw/main/pluginmaster.json)
+    YesAlready
+--]]
 
+--!!DO NOT START SCRIPT FROM IDYLLSHIRE!!
+
+--IPCDependencies
+local IPCRequirements ={
+    "vnavmesh",
+  --"PandorasBox",
+    "AutoRetainer",
+    "Lifestream",
+    "YesAlready"
+}
 
 --ITEMS ID + COUNT
 local Tarnished = {
@@ -20,17 +34,49 @@ local Tarnished = {
 local INVENTORY_MIN_SPACE = 40
 local NORMAL = 0.4
 local ITEM_MIN_COUNT = 60
+
+--HELPER
 local run = true
 
+--WaitHelperFunction
 local function SimpleWait(seconds)
     yield("/wait " .. seconds)
 end
 
+--LogHelperFunction
 local function KaliLog(loggin)
     Dalamud.Log("[SND_AE]" .. loggin)
 end
 
+--Checks is IPCDependencies are installed
+local function Requirements()
+    local meow = IPC.GetAvailablePlugins()
+    for _, name in ipairs(IPCRequirements) do
+        local installed = false
+        for i = 0, meow.Length - 1 do
+            if not (name == meow[i]) then
+            else
+                KaliLog("Installed : " .. name)
+                installed = true
+                goto continue
+            end
+        end
+        ::continue::
+        if not installed then
+            KaliLog("Not Installed! : " .. name)
+            return false
+        end
+    end
+    return true
+end
+
+--Sets up the plugin, checks for edgecases that'd crash the plugin
 local function Pre()
+    if not Requirements() then
+        run = false
+        return false
+    end
+
     for key, item in pairs(Tarnished) do
         item.count = Inventory.GetItemCount(item.id)
         KaliLog(key .. " count: " .. item.count)
@@ -58,7 +104,12 @@ local function Pre()
     return true
 end
 
+--Teleports to Idyllshire
 local function Tp()
+    if(IPC.Lifestream.GetRealTerritoryType() == 478) then
+        return
+    end
+
     KaliLog("Traveling to Idyllshire...")
     IPC.Lifestream.Teleport(75, 0)
 
@@ -69,13 +120,13 @@ local function Tp()
     SimpleWait(5)
 end
 
+--Vnavmesh to Exchange
 local function SabinaSetup()
     KaliLog("Walking to Sabina...")
     yield("/vnavmesh moveto -19.45 211 -36.3")
     SimpleWait(10)
 
     while Player.IsMoving do
-        KaliLog("Walk..")
         SimpleWait(1)
     end
     yield("/target Sabina")
@@ -91,6 +142,7 @@ local function SabinaSetup()
     end
 end
 
+--Exchanges for all 3 index
 local function Exchange(index)
     KaliLog("Exchange " .. index .. "meow")
     local cases = {
@@ -115,26 +167,49 @@ local function Exchange(index)
     SimpleWait(3)
 end
 
+--Sets up Grand Company Exchange
 local function SetupSerpent()
     yield("/pcall SelectString true -1")
     SimpleWait(2)
+
+    gcDeliverDone = false
     yield("/autoretainer deliver")
-    SimpleWait(90)
+
+    local idleTicks = 0
+    while idleTicks < 4 do
+        if IPC.AutoRetainer.IsBusy() then
+            idleTicks = 0
+        else
+            idleTicks = idleTicks + 1
+        end
+        SimpleWait(0.5)
+    end
+    KaliLog("Seals Exchange Complete")
+    SimpleWait(2)
 end
 
-local function RunSeals()
+--HelperFunction
+local function ExchangeTarnished()
+    Exchange(0)
+    Exchange(1)
+    Exchange(2)
+    KaliLog("Sabina Exchange Complete")
+end
+
+--HelperFunction
+local function ExchangeSeals()
     SimpleWait(2)
     SetupSerpent()
 end
 
+--MAIN
 while(run) do
     if Pre() then
         Tp()
         SabinaSetup()
-        Exchange(0)
-        Exchange(1)
-        Exchange(2)
-        KaliLog("FINISHED")
-        RunSeals()
+        ExchangeTarnished()
+        ExchangeSeals()
+    else
+        SimpleWait(1)
     end
 end
