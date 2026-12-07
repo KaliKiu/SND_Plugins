@@ -202,7 +202,7 @@ local function ExchangeSeals()
     SetupSerpent()
 end
 
---MAIN
+--meow
 while(run) do
     if Pre() then
         Tp()
